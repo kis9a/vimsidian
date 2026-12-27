@@ -64,7 +64,7 @@ command! VimsidianDailyNote call s:dailyNote()
 
 function! s:dailyNote() abort
   if exists('*vimsidian#daily_notes#open')
-    call vimsidian#daily_notes#open()
+    call vimsidian#utils#CallExtension('vimsidian#daily_notes#open', [])
   else
     echo 'The daily notes function has been moved to https://github.com/kis9a/vimsidian-daily-notes'
   endif
@@ -85,7 +85,7 @@ endfunction
 
 function! s:vimsidianLinkStackPrev() abort
   if exists('*vimsidian#link_stack#command#move_to_previous_entry')
-    call vimsidian#link_stack#command#move_to_previous_entry()
+    call vimsidian#utils#CallExtension('vimsidian#link_stack#command#move_to_previous_entry', [])
   else
     echo 'The link stack functions have been moved to https://github.com/kis9a/vimsidian-link-stack'
   endif
@@ -93,7 +93,7 @@ endfunction
 
 function! s:vimsidianLinkStackNext() abort
   if exists('*vimsidian#link_stack#command#move_to_next_entry')
-    call vimsidian#link_stack#command#move_to_next_entry()
+    call vimsidian#utils#CallExtension('vimsidian#link_stack#command#move_to_next_entry', [])
   else
     echo 'The link stack functions have been moved to https://github.com/kis9a/vimsidian-link-stack'
   endif

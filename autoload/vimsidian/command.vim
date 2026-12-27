@@ -47,7 +47,7 @@ function! vimsidian#command#Jump() abort
     if exists('g:vimsidian_enable_link_stack') && g:vimsidian_enable_link_stack
       if exists('*vimsidian#link_stack#command#move_to_link')
         let [line, col] = vimsidian#utils#CursorLinkPosition()
-        call vimsidian#link_stack#command#move_to_link(note, line, col)
+        call vimsidian#utils#CallExtension('vimsidian#link_stack#command#move_to_link', [note, line, col])
       else
         echo 'vimsidian#link_stack#command#move_to_link function not found, see https://github.com/kis9a/vimsidian-link-stack'
       endif

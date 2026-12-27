@@ -145,3 +145,71 @@ function! s:suite.links_in_a_new_buffer() abort
   call setline(1, '[[#H]]')
   call s:assert.equals(vimsidian#utils#LinksInNote(), ['#H'])
 endfunction
+
+" These functions open notes like the real extensions.
+function! s:load_extensions() abort
+  let g:vimsidian_link_stack_open_mode = 'e!'
+  let g:vimsidian_daily_note_open_mode = 'e!'
+  let ext = ['function! vimsidian#link_stack#command#move_to_link(file, line, col) abort',
+        \ 'execute join([g:vimsidian_link_stack_open_mode, a:file], " ")', 'endfunction']
+  for name in ['previous', 'next']
+    let ext += ['function! vimsidian#link_stack#command#move_to_' . name . '_entry() abort',
+          \ 'execute join([g:vimsidian_link_stack_open_mode, g:entry], " ")', 'endfunction']
+  endfor
+  call mkdir('autoload/vimsidian/link_stack', 'p')
+  call writefile(ext, 'autoload/vimsidian/link_stack/command.vim')
+  call writefile(['function! vimsidian#daily_notes#open() abort',
+        \ 'execute join([g:vimsidian_daily_note_open_mode, g:entry], " ")', 'endfunction'], 'autoload/vimsidian/daily_notes.vim')
+  let &runtimepath .= ',' . s:root
+  source autoload/vimsidian/link_stack/command.vim
+  source autoload/vimsidian/daily_notes.vim
+endfunction
+
+function! s:unload_extensions(runtimepath) abort
+  let &runtimepath = a:runtimepath
+  delfunction vimsidian#link_stack#command#move_to_link
+  delfunction vimsidian#link_stack#command#move_to_previous_entry
+  delfunction vimsidian#link_stack#command#move_to_next_entry
+  delfunction vimsidian#daily_notes#open
+  unlet! g:entry g:vimsidian_enable_link_stack g:vimsidian_link_stack_open_mode g:vimsidian_daily_note_open_mode
+endfunction
+
+function! s:suite.extensions_keep_unsaved_changes() abort
+  let runtimepath = &runtimepath
+  call s:vault({'A.md': ['a'], 'B.md': ['b']})
+  call s:load_extensions()
+  for command in ['DailyNote', 'MoveToNextEntryInLinkStack', 'MoveToPreviousEntryInLinkStack']
+    " From another note, and from the same note.
+    for name in ['A.md', 'B.md']
+      let g:entry = s:root . '/' . name
+      call s:edit('B.md')
+      call setline(1, 'not saved')
+      execute 'Vimsidian' . command
+      call s:assert.equals([expand('%:t'), getbufline('B.md', 1, '$')], [name, ['not saved']], command)
+      %bwipeout!
+    endfor
+  endfor
+  call s:assert.equals([&hidden, g:vimsidian_link_stack_open_mode, exists(':VimsidianExtensionOpen')], [0, 'e!', 0])
+  call s:unload_extensions(runtimepath)
+endfunction
+
+function! s:suite.extensions_do_not_run_file_names() abort
+  let runtimepath = &runtimepath
+  let name = 'x`touch pwned` "q" %.md'
+  call s:vault({name : ['x'], 'A.md': ['[[' . name[:-4] . ']]']})
+  call s:load_extensions()
+  let g:vimsidian_enable_link_stack = 1
+  let g:entry = s:root . '/' . name
+  for mode in ['e!', 'split']
+    let g:vimsidian_link_stack_open_mode = mode
+    for command in ['Jump', 'MoveToNextEntryInLinkStack']
+      call s:edit('A.md')
+      call cursor(1, 3)
+      execute 'Vimsidian' . command
+      call s:assert.equals([expand('%:t'), winnr('$')], [name, mode ==# 'split' ? 2 : 1])
+      silent! only!
+    endfor
+  endfor
+  call s:assert.equals(filereadable('pwned'), 0)
+  call s:unload_extensions(runtimepath)
+endfunction

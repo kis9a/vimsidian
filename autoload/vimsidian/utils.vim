@@ -722,6 +722,37 @@ function! vimsidian#utils#OpenFile(opener, file) abort
   execute a:opener fnameescape(a:file)
 endfunction
 
+" Call a function of an extension. The extensions open notes with ':e!', which
+" loses unsaved changes and runs `commands` in file names. Open them here instead.
+function! vimsidian#utils#CallExtension(name, args) abort
+  let modes = {}
+  for mode in ['vimsidian_link_stack_open_mode', 'vimsidian_daily_note_open_mode']
+    if has_key(g:, mode)
+      let modes[mode] = g:[mode]
+      let g:[mode] = 'VimsidianExtensionOpen ' . g:[mode] . "\t"
+    endif
+  endfor
+  let hidden = &hidden
+  set hidden
+  command! -nargs=1 VimsidianExtensionOpen call s:openFromExtension(<q-args>)
+  try
+    call call(a:name, a:args)
+  finally
+    delcommand VimsidianExtensionOpen
+    let &hidden = hidden
+    call extend(g:, modes)
+  endtry
+endfunction
+
+function! s:openFromExtension(args) abort
+  let [opener, file] = matchlist(a:args, '^\(.\{-}\)\t \(.*\)$')[1:2]
+  if opener =~# '^e\%[dit]!\=$'
+    call vimsidian#utils#OpenNote(file)
+  else
+    call vimsidian#utils#OpenFile(opener, file)
+  endif
+endfunction
+
 " Quote every argument, so that names and words never run as commands.
 function! vimsidian#utils#ShellCommand(cmd) abort
   return join(map(copy(a:cmd), 'shellescape(v:val)'), ' ')
