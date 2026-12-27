@@ -169,15 +169,10 @@ function! vimsidian#utils#InternalLinkBlockLineNumbers(path) abort
 endfunction
 
 function! vimsidian#utils#getLines(path) abort
-  if !empty(glob(a:path))
-    if expand('%:p') ==# fnamemodify(a:path, ':p')
-      return getline(1, '$')
-    else
-      return vimsidian#utils#ReadFile(a:path)
-    endif
-  else
-    return []
+  if vimsidian#utils#IsCurrentFile(a:path)
+    return getline(1, '$')
   endif
+  return filereadable(a:path) ? vimsidian#utils#ReadFile(a:path) : []
 endfunction
 
 function! vimsidian#utils#InternalLinkHeaders(path) abort
@@ -567,7 +562,7 @@ function! vimsidian#utils#MatchAdd(group, pattern) abort
 endfunction
 
 function! vimsidian#utils#Rg(word, opts) abort
-  let cmd = ['rg', '-F', '-n', vimsidian#utils#WrapWithSingleQuote(a:word), vimsidian#utils#Getcwd()] + a:opts
+  let cmd = ['rg', '--no-heading', '--color=never', '-H', '-F', '-n'] + a:opts + ['-e', a:word, '--', vimsidian#utils#Getcwd()]
   return vimsidian#utils#System(cmd)
 endfunction
 
@@ -590,7 +585,7 @@ function! vimsidian#utils#RgLines(word) abort
 endfunction
 
 function! vimsidian#utils#Fd(path, opts) abort
-  let cmd = ['fd', '.', a:path] + a:opts
+  let cmd = ['fd'] + a:opts + ['--', '.', a:path]
   return vimsidian#utils#System(cmd)
 endfunction
 
@@ -629,7 +624,7 @@ function! vimsidian#utils#RemoveLineFromList(m) abort
 endfunction
 
 function! vimsidian#utils#Ls(path, opts) abort
-  let cmd = ['ls', a:path] + a:opts
+  let cmd = ['ls'] + a:opts + ['--', a:path]
   return vimsidian#utils#System(cmd)
 endfunction
 
@@ -699,7 +694,7 @@ function! vimsidian#utils#CamelCase(str) abort
 endfunction
 
 function! vimsidian#utils#OpenQuickFix(lst, base) abort
-  execute 'lcd' a:base
+  execute 'lcd' fnameescape(a:base)
   cexpr a:lst | copen
 endfunction
 
@@ -724,15 +719,20 @@ function! vimsidian#utils#OpenNote(file) abort
 endfunction
 
 function! vimsidian#utils#OpenFile(opener, file) abort
-  execute join([a:opener,  a:file], ' ')
+  execute a:opener fnameescape(a:file)
+endfunction
+
+" Quote every argument, so that names and words never run as commands.
+function! vimsidian#utils#ShellCommand(cmd) abort
+  return join(map(copy(a:cmd), 'shellescape(v:val)'), ' ')
 endfunction
 
 function! vimsidian#utils#System(cmd) abort
-  return system(join(a:cmd, ' '))
+  return system(vimsidian#utils#ShellCommand(a:cmd))
 endfunction
 
 function! vimsidian#utils#MkdirP(f) abort
-  return system(join(['mkdir -p', a:f], ' '))
+  return vimsidian#utils#System(['mkdir', '-p', '--', a:f])
 endfunction
 
 function! vimsidian#utils#ReadFile(f) abort
@@ -759,15 +759,25 @@ function! vimsidian#utils#LogDebug(msg) abort
   endif
 endfunction
 
-function! vimsidian#utils#Getcwd() abort
-  let l:dir = getcwd()
-  while l:dir !=# '/' && l:dir !=# ''
-    if isdirectory(l:dir . '/.obsidian') || filereadable(l:dir . '/.obsidian')
-      return l:dir
+" The nearest directory with '.obsidian', from the current directory upward.
+function! vimsidian#utils#FindVault() abort
+  let dir = getcwd()
+  while !empty(dir)
+    if isdirectory(dir . '/.obsidian') || filereadable(dir . '/.obsidian')
+      return dir
     endif
-    let l:dir = fnamemodify(l:dir, ':h')
+    let parent = fnamemodify(dir, ':h')
+    if parent ==# dir
+      break
+    endif
+    let dir = parent
   endwhile
   return ''
+endfunction
+
+function! vimsidian#utils#Getcwd() abort
+  let vault = vimsidian#utils#FindVault()
+  return empty(vault) ? getcwd() : vault
 endfunction
 
 function! vimsidian#utils#MatchesOpen(m, n) abort

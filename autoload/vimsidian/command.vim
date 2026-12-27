@@ -163,13 +163,15 @@ function! vimsidian#command#NewNote(dir) abort
 
   let [f, fn] = vimsidian#utils#LinkSetToMove(f)
 
-  if empty(glob(a:dir))
+  " glob() expands '~' and environment variables.
+  let dir = isdirectory(a:dir) ? a:dir : get(glob(a:dir, 1, 1), 0, '')
+  if !isdirectory(dir)
     call vimsidian#utils#LogInfo('No such directory ' . a:dir)
     return
   endif
 
-  let note = vimsidian#utils#PathJoin(fnamemodify(a:dir, ':p'), f . '.md')
-  if !empty(glob(note))
+  let note = vimsidian#utils#PathJoin(fnamemodify(dir, ':p'), f . '.md')
+  if filereadable(note)
     call vimsidian#utils#LogInfo('Already exists ' . note)
   endif
   call vimsidian#utils#OpenNote(note)
@@ -238,7 +240,7 @@ function! vimsidian#command#CompleteNotes(findstart, base) abort
     let res = []
     let notes = []
 
-    let rs = vimsidian#utils#Fd(vimsidian#utils#WrapWithSingleQuote(vimsidian#utils#Getcwd()), [])
+    let rs = vimsidian#utils#Fd(vimsidian#utils#Getcwd(), [])
 
     for n in split(rs, '\n')
       call add(notes, substitute(fnamemodify(n, ':t'),  '\v.md$', '', 'g'))

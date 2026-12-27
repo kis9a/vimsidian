@@ -88,3 +88,60 @@ function! s:suite.new_note_keeps_unsaved_changes() abort
   call s:assert.equals(expand('%:t'), 'New.md')
   call s:assert.equals(getbufline('A.md', 1, '$'), ['[[New]]', 'not saved'])
 endfunction
+
+function! s:suite.search_words_do_not_run_in_the_shell() abort
+  let words = ["';touch pwned;'", '$(touch pwned)', '`touch pwned`', "don't", '-dash', '--files', 'a & b; c', '100%', '"q"', 'back\slash']
+  call s:vault({'A.md': words})
+  for word in words
+    call s:assert.equals(vimsidian#utils#RgNotes(word), [s:root . '/A.md'], word)
+    execute 'VimsidianSearchLinks' word
+    call s:assert.equals(getqflist()[0].text, word)
+  endfor
+  call s:assert.equals(filereadable('pwned'), 0)
+endfunction
+
+function! s:suite.vault_path_with_special_chars() abort
+  for name in [' my vault', " it's (1)", ' $1 `touch pwned` #%&;']
+    call s:vault({'A.md': ['[[B]] [[No]]'], 'B.md': ['[[A]]']}, name)
+    call s:assert.equals(s:jump('B'), 'B.md', name)
+    call s:edit('A.md')
+    call s:assert.equals(vimsidian#utils#BrokenLinksInNote(), ['No'])
+    call s:assert.equals(vimsidian#command#CompleteNotes(0, 'A'), ['A'])
+    VimsidianFindBacklinks
+    call s:assert.equals(map(getqflist(), 'bufname(v:val.bufnr)'), ['B.md'])
+    call s:assert.equals(glob(s:start . '/pwned') . glob('*pwned*'), '')
+  endfor
+endfunction
+
+function! s:suite.shell_that_is_not_posix() abort
+  let shell = &shell
+  set shell=/usr/local/bin/fish
+  let escaped = vimsidian#utils#ShellCommand(['rg', 'a\b'])
+  let &shell = shell
+  call s:assert.equals(escaped, "'rg' 'a\\\\b'")
+endfunction
+
+function! s:suite.outside_of_a_vault_the_current_directory_is_used() abort
+  call s:vault({'A.md': ['[[B]]'], 'B.md': ['b']})
+  call delete('.obsidian', 'd')
+  call s:assert.equals(s:jump('B'), 'B.md')
+  VimsidianSearchNotes b
+  call s:assert.equals(getcwd(), s:root)
+endfunction
+
+function! s:suite.special_names_and_wildignore() abort
+  set wildignore=*.md
+  call s:vault({'A.md': ['[[#Nope]]', '# H'], '[x] {y}.md': ['# In x']})
+  call s:edit('A.md')
+  call s:assert.equals(vimsidian#utils#LinksInNote(), ['#Nope'])
+  call s:assert.equals(vimsidian#utils#InternalLinkHeaders(s:root . '/[x] {y}.md'), ['In x'])
+  VimsidianNewNote ./
+  call s:assert.equals(expand('%:t'), 'A.md')
+endfunction
+
+function! s:suite.links_in_a_new_buffer() abort
+  call s:vault({})
+  call s:edit('New.md')
+  call setline(1, '[[#H]]')
+  call s:assert.equals(vimsidian#utils#LinksInNote(), ['#H'])
+endfunction
