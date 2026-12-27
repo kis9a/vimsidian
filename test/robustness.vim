@@ -118,7 +118,7 @@ function! s:suite.shell_that_is_not_posix() abort
   set shell=/usr/local/bin/fish
   let escaped = vimsidian#utils#ShellCommand(['rg', 'a\b'])
   let &shell = shell
-  call s:assert.equals(escaped, "'rg' 'a\\\\b'")
+  call s:assert.equals(escaped, "rg 'a\\\\b'")
 endfunction
 
 function! s:suite.outside_of_a_vault_the_current_directory_is_used() abort
@@ -144,6 +144,11 @@ function! s:suite.links_in_a_new_buffer() abort
   call s:edit('New.md')
   call setline(1, '[[#H]]')
   call s:assert.equals(vimsidian#utils#LinksInNote(), ['#H'])
+endfunction
+
+" In a shell that reads aliases, 'fd' in quotes is not an alias.
+function! s:suite.command_name_can_be_an_alias() abort
+  call s:assert.equals(vimsidian#utils#ShellCommand(['fd', '--', '$x']), "fd '--' '$x'")
 endfunction
 
 " These functions open notes like the real extensions.

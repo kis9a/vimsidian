@@ -754,8 +754,9 @@ function! s:openFromExtension(args) abort
 endfunction
 
 " Quote every argument, so that names and words never run as commands.
+" The name of the command is not quoted, because it can be an alias.
 function! vimsidian#utils#ShellCommand(cmd) abort
-  return join(map(copy(a:cmd), 'shellescape(v:val)'), ' ')
+  return join([a:cmd[0]] + map(a:cmd[1:], 'shellescape(v:val)'), ' ')
 endfunction
 
 function! vimsidian#utils#System(cmd) abort
