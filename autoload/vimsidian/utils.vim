@@ -704,14 +704,23 @@ function! vimsidian#utils#OpenQuickFix(lst, base) abort
 endfunction
 
 function! vimsidian#utils#GetUserInput(label) abort
-  let curline = getline('.')
   echohl VimsidianPromptColor
   call inputsave()
   let input=input(a:label . ' > ')
   echohl NONE
   call inputrestore()
-  call setline('.', curline)
   return input
+endfunction
+
+function! vimsidian#utils#IsCurrentFile(file) abort
+  return resolve(expand('%:p')) ==# resolve(fnamemodify(a:file, ':p'))
+endfunction
+
+" Open a note without losing unsaved changes in this buffer or in the note.
+function! vimsidian#utils#OpenNote(file) abort
+  if !vimsidian#utils#IsCurrentFile(a:file)
+    call vimsidian#utils#OpenFile(&modified && !&autowriteall ? 'hide edit' : 'edit', a:file)
+  endif
 endfunction
 
 function! vimsidian#utils#OpenFile(opener, file) abort
@@ -767,7 +776,7 @@ function! vimsidian#utils#MatchesOpen(m, n) abort
     return
   else
     if g:vimsidian_use_fzf && a:n
-      call fzf#run(fzf#wrap({ 'source': vimsidian#utils#RemoveLineFromList(a:m), 'sink': ':e!' }))
+      call fzf#run(fzf#wrap({ 'source': vimsidian#utils#RemoveLineFromList(a:m), 'sink': function('vimsidian#utils#OpenNote') }))
     else
       call vimsidian#utils#OpenQuickFix(a:m, vimsidian#utils#Getcwd())
     endif
