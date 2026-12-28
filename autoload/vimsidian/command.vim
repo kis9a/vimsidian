@@ -10,7 +10,14 @@ function! vimsidian#command#Jump() abort
     return
   endif
 
+  let is_self = f[0] ==# '#'
   let [f, fn] = vimsidian#utils#LinkSetToMove(f)
+  if is_self
+    normal! m'
+    call s:moveTo(fn)
+    return
+  endif
+
   let lex = vimsidian#utils#LinkExtension(f)
 
   if lex ==# ''
@@ -34,20 +41,26 @@ function! vimsidian#command#Jump() abort
   if empty(note)
     call vimsidian#utils#LogInfo('Linked note not found' . vimsidian#utils#WrapWithSingleQuote(f . lex))
     return
+  elseif vimsidian#utils#IsCurrentFile(note)
+    normal! m'
   else
     if exists('g:vimsidian_enable_link_stack') && g:vimsidian_enable_link_stack
       if exists('*vimsidian#link_stack#command#move_to_link')
         let [line, col] = vimsidian#utils#CursorLinkPosition()
-        call vimsidian#link_stack#command#move_to_link(note, line, col)
+        call vimsidian#utils#CallExtension('vimsidian#link_stack#command#move_to_link', [note, line, col])
       else
         echo 'vimsidian#link_stack#command#move_to_link function not found, see https://github.com/kis9a/vimsidian-link-stack'
       endif
     else
-      call vimsidian#utils#OpenFile('e!', note)
+      call vimsidian#utils#OpenNote(note)
     endif
   endif
 
-  let [line, col] = vimsidian#utils#InternalLinkPosition(expand('%:p'), fn)
+  call s:moveTo(fn)
+endfunction
+
+function! s:moveTo(anchor) abort
+  let [line, col] = vimsidian#utils#InternalLinkPosition(expand('%:p'), a:anchor)
   call cursor(line, col)
 endfunction
 
@@ -150,21 +163,19 @@ function! vimsidian#command#NewNote(dir) abort
 
   let [f, fn] = vimsidian#utils#LinkSetToMove(f)
 
-  if empty(glob(a:dir))
+  " glob() expands '~' and environment variables.
+  let dir = isdirectory(a:dir) ? a:dir : get(glob(a:dir, 1, 1), 0, '')
+  if !isdirectory(dir)
     call vimsidian#utils#LogInfo('No such directory ' . a:dir)
     return
   endif
 
-  let note = vimsidian#utils#PathJoin(fnamemodify(a:dir, ':p'), f . '.md')
-  if !empty(glob(note))
+  let note = vimsidian#utils#PathJoin(fnamemodify(dir, ':p'), f . '.md')
+  if filereadable(note)
     call vimsidian#utils#LogInfo('Already exists ' . note)
-    call vimsidian#utils#OpenFile('e!', note)
-  else
-    call vimsidian#utils#OpenFile('e!', note)
   endif
-
-  let [line, col] = vimsidian#utils#InternalLinkPosition(expand('%:p'), fn)
-  call cursor(line, col)
+  call vimsidian#utils#OpenNote(note)
+  call s:moveTo(fn)
 endfunction
 
 function! vimsidian#command#MatchCursorLink() abort
@@ -229,7 +240,7 @@ function! vimsidian#command#CompleteNotes(findstart, base) abort
     let res = []
     let notes = []
 
-    let rs = vimsidian#utils#Fd(vimsidian#utils#WrapWithSingleQuote(vimsidian#utils#Getcwd()), [])
+    let rs = vimsidian#utils#Fd(vimsidian#utils#Getcwd(), [])
 
     for n in split(rs, '\n')
       call add(notes, substitute(fnamemodify(n, ':t'),  '\v.md$', '', 'g'))
